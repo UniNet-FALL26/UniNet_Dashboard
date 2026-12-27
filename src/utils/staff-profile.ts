@@ -31,7 +31,7 @@ export function validateStaffProfile(form: StaffProfileForm, existingAvatar = ''
   }
   const avatar = form.avatarUrl.trim();
   // Preserve an unchanged legacy image reference (which may be a relative URL).
-  if (avatar && avatar !== existingAvatar.trim() && !staffAvatarUrl(avatar)) errors.avatarUrl = 'Vui lòng nhập đường dẫn ảnh HTTP hoặc HTTPS hợp lệ.';
+  if (avatar && avatar !== existingAvatar.trim() && !staffAvatarUrl(avatar)) errors.avatarUrl = 'Ảnh đại diện không hợp lệ. Vui lòng chọn và tải lại ảnh.';
   const email = form.contactEmail.trim();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.contactEmail = 'Email liên hệ không đúng định dạng.';
   const phone = form.phone.trim();
