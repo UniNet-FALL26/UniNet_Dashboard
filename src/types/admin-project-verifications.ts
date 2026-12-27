@@ -335,7 +335,7 @@ export interface ProjectAssessmentResult {
 export interface VerificationReportResponse {
   id: string;
   assignmentId: string;
-  summary: string;
+  summary?: string | null;
   findings?: string | null;
   recommendations?: string | null;
   submittedAt: string;
@@ -399,6 +399,7 @@ export interface AssignmentDetailResponse {
   assessmentRubric?: AssessmentRubric | null;
   assignedToUser?: AssignmentAssigneeResponse | null;
   projectSnapshotCapturedAt?: string | null;
+  projectVersion?: number | null;
 }
 
 export interface AssignmentsResponse {
@@ -605,6 +606,9 @@ export interface ProjectDetailAttachment {
   name: string;
   type?: string | null;
   url: string;
+  sizeBytes?: number | null;
+  uploadedAt?: string | null;
+  uploadedBy?: { id: string; fullName: string; avatarUrl?: string | null } | null;
 }
 
 export interface ProjectDetailsData {
@@ -622,10 +626,10 @@ export interface ProjectDetailsData {
 
 export interface VerificationProjectResponse {
   logoUrl?: string | null;
-  technologies?: string[];
+  technologies?: string[] | null;
   createdAt?: string | null;
   updatedAt?: string | null;
-  recruitment?: { description?: string; deadline?: string; positions?: { id: string; name: string; quantity: number; jobDescription: string; technologies?: string[]; skills?: string[]; requirements?: string[]; benefits?: string[] }[] } | null;
+  recruitment?: { id?: string; description?: string | null; deadline?: string | null; status?: number; publishedAt?: string | null; positions?: { id: string; name: string; quantity: number; jobDescription: string; technologies?: string[]; skills?: string[]; requirements?: string[]; benefits?: string[] }[] } | null;
   id: string;
   title: string;
   projectField: string;

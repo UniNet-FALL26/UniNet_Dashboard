@@ -26,7 +26,6 @@ import type {
   ProjectVerificationDetailResponse,
   VerificationProjectResponse,
   VerificationAssignmentResponse,
-  SuitableAssessorSpecialization,
   VerificationPaymentResponse,
 } from '../../types/admin-project-verifications';
 import {
@@ -58,6 +57,7 @@ import {
   SPECIALIZATION_ERROR_MESSAGES,
   translatePaymentDiagnostic,
 } from '../../utils/admin-verification-helpers';
+import { formatProjectVersion, getFinalVerificationScore, getVerificationReports, safeProjectUrl } from '../../utils/project-version';
 
 type DetailTab = 'overview' | 'assignments' | 'report' | 'payments';
 
@@ -84,6 +84,11 @@ export const ProjectVerificationDetailPage: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>(initialTab);
   const [reloadKey, setReloadKey] = useState<number>(0);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Dialog states
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState<boolean>(false);
@@ -224,7 +229,12 @@ export const ProjectVerificationDetailPage: React.FC = () => {
               return;
             }
             if (code === 'FORBIDDEN' || status === 403) {
-              setErrorMessage(SPECIALIZATION_ERROR_MESSAGES.FORBIDDEN);
+              setErrorMessage('Bạn không có quyền xem thông tin này.');
+              setIsLoading(false);
+              return;
+            }
+            if (code === 'VERIFICATION_NOT_FOUND' || status === 404) {
+              setErrorMessage('Không tìm thấy yêu cầu thẩm định.');
               setIsLoading(false);
               return;
             }
@@ -270,22 +280,12 @@ export const ProjectVerificationDetailPage: React.FC = () => {
     setIsReplaceDialogOpen(true);
   };
 
-  const handleSpecializationUpdated = (updated: SuitableAssessorSpecialization) => {
-    setDetail((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        project: {
-          ...prev.project,
-          specialization: updated,
-        },
-      };
-    });
-  };
+  // Updating the live project must not mutate the historical dossier.
+  const handleSpecializationUpdated = () => handleRefresh();
 
   const isDifferentProject = Boolean(detail && id && detail.verification.id !== id);
 
-  if (isLoading || isDifferentProject) {
+  if (isLoading || (isDifferentProject && !errorMessage)) {
     return (
       <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-500 animate-fade-in">
         <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
@@ -324,9 +324,20 @@ export const ProjectVerificationDetailPage: React.FC = () => {
   }
 
   const { verification, project, assignments, payments, finalResult } = detail;
+  const versionLabel = formatProjectVersion(verification.projectVersion);
+  const currentVersionLabel = formatProjectVersion(detail.currentProjectVersion);
+  const isSnapshot = detail.projectDataSource === 'Snapshot';
+  const isCurrentFallback = detail.projectDataSource === 'CurrentProject';
+  const sourceWarning = isCurrentFallback
+    ? 'Hồ sơ cũ không có bản chụp nội dung tại thời điểm thẩm định. Nội dung dự án bên dưới là bản hiện tại, không phải minh chứng cho phiên bản đã thẩm định.'
+    : !isSnapshot ? 'Không xác định được nguồn dữ liệu dự án. Không thể xác thực nội dung lịch sử.' : null;
+  const versionsDiffer = isSnapshot && versionLabel !== 'Không xác định' && currentVersionLabel !== 'Không xác định' && verification.projectVersion !== detail.currentProjectVersion;
+  const resultStatus = finalResult?.status ?? verification.status;
+  const finalScore = getFinalVerificationScore(detail);
+  const dossierTitle = isSnapshot ? `Nội dung phiên bản đã gửi thẩm định · ${versionLabel}` : isCurrentFallback ? `Nội dung dự án hiện tại · ${currentVersionLabel}` : 'Nội dung dự án (nguồn không xác định)';
 
   const verificationStatusStyle =
-    projectVerificationStatusStyles[verification.status] ||
+    projectVerificationStatusStyles[resultStatus] ||
     projectVerificationStatusStyles[ProjectVerificationStatus.Pending];
   const bookingStatusStyle =
     verificationBookingStatusStyles[verification.bookingStatus] ||
@@ -488,8 +499,8 @@ export const ProjectVerificationDetailPage: React.FC = () => {
   })();
 
   // Báo cáo thẩm định count
-  const reportCount =
-    finalResult?.reports?.length || (assignments.some((a) => a.report) ? 1 : 0);
+  const reports = getVerificationReports(detail);
+  const reportCount = reports.length;
 
   const recoverablePayment =
     payments.find((p) => isBookingRecoveryEligible(detail, p.transactionId)) || null;
@@ -526,7 +537,7 @@ export const ProjectVerificationDetailPage: React.FC = () => {
               <span
                 className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${verificationStatusStyle.bg} ${verificationStatusStyle.text} ${verificationStatusStyle.border}`}
               >
-                {projectVerificationStatusLabels[verification.status]}
+                {projectVerificationStatusLabels[resultStatus] ?? 'Không xác định'}
               </span>
               <span
                 className={`text-xs font-medium px-2 py-0.5 rounded border ${bookingStatusStyle.bg} ${bookingStatusStyle.text} ${bookingStatusStyle.border}`}
@@ -536,8 +547,9 @@ export const ProjectVerificationDetailPage: React.FC = () => {
             </div>
 
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              {project.title}
+              {verification.projectTitle || project.title}
             </h1>
+            <span className="inline-flex rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">Phiên bản thẩm định: {versionLabel}</span>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
               <span>
                 Lĩnh vực:{' '}
@@ -653,13 +665,25 @@ export const ProjectVerificationDetailPage: React.FC = () => {
         </div>
       </div>
 
+      <section className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-3" aria-label="Thông tin phiên bản thẩm định">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+          <div><p className="text-xs text-slate-500">Phiên bản thẩm định</p><p className="font-bold text-slate-900">{versionLabel}</p></div>
+          <div><p className="text-xs text-slate-500">Phiên bản hiện tại</p><p className="font-bold text-slate-900">{currentVersionLabel}</p></div>
+          <div><p className="text-xs text-slate-500">Kết quả yêu cầu</p><p className={`font-semibold ${projectVerificationStatusStyles[resultStatus]?.text ?? 'text-slate-700'}`}>{projectVerificationStatusLabels[resultStatus] ?? 'Không xác định'}</p></div>
+          {finalScore !== null && <div><p className="text-xs text-slate-500">Tổng điểm</p><p className="font-bold text-slate-900">{finalScore}/100</p></div>}
+          {finalResult?.finalizedAt && (resultStatus === ProjectVerificationStatus.Verified || resultStatus === ProjectVerificationStatus.Failed) && <div><p className="text-xs text-slate-500">{resultStatus === ProjectVerificationStatus.Verified ? 'Ngày đạt' : 'Ngày kết luận'}</p><p className="font-semibold text-slate-900">{formatDate(finalResult.finalizedAt)}</p></div>}
+        </div>
+        {sourceWarning ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{sourceWarning}</p> : versionsDiffer ? <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">Kết quả của yêu cầu này chỉ áp dụng cho {versionLabel}, không đại diện cho phiên bản hiện tại {currentVersionLabel}.</p> : <p className="text-xs text-slate-600">Nội dung hồ sơ là bản lưu tại thời điểm gửi thẩm định.</p>}
+        {versionsDiffer && !detail.currentProject && <p className="text-xs text-slate-500">API chưa cung cấp nội dung phiên bản hiện tại.</p>}
+      </section>
+
       <div className="bg-white rounded-xl border border-slate-200 p-4 mt-4" aria-label="Hạn nộp báo cáo">
         <p className="text-xs text-slate-500">{detail.reportDueAtIsEstimated ? 'Hạn nộp báo cáo (dự kiến)' : 'Hạn nộp báo cáo'}</p>
         <p className="font-semibold text-slate-800">{detail.reportDueAt ? formatDate(detail.reportDueAt) : 'Chưa xác định'}</p>
         {detail.reportDueAtIsEstimated && <p className="text-xs text-slate-500">Hạn chính thức được xác định khi kết thúc buổi thẩm định.</p>}
-        {detail.reportReminder && Date.now() >= Date.parse(detail.reportReminder.remindAt) && (
-          <p role="status" className={Date.now() >= Date.parse(detail.reportReminder.dueAt) ? 'text-red-700 mt-2 text-sm' : 'text-amber-700 mt-2 text-sm'}>
-            {Date.now() >= Date.parse(detail.reportReminder.dueAt) ? 'Đã quá hạn nộp báo cáo' : 'Sắp đến hạn nộp báo cáo (trong 24 giờ)'}
+        {detail.reportReminder && now >= Date.parse(detail.reportReminder.remindAt) && (
+          <p role="status" className={now >= Date.parse(detail.reportReminder.dueAt) ? 'text-red-700 mt-2 text-sm' : 'text-amber-700 mt-2 text-sm'}>
+            {now >= Date.parse(detail.reportReminder.dueAt) ? 'Đã quá hạn nộp báo cáo' : 'Sắp đến hạn nộp báo cáo (trong 24 giờ)'}
           </p>
         )}
       </div>
@@ -822,8 +846,9 @@ export const ProjectVerificationDetailPage: React.FC = () => {
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
               <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
                 <FolderKanban className="w-4 h-4 text-blue-600" />
-                Thông tin dự án
+                {dossierTitle}
               </h3>
+              {sourceWarning && <p className="text-xs text-amber-800">{sourceWarning}</p>}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
                 <div className="space-y-1">
@@ -872,18 +897,10 @@ export const ProjectVerificationDetailPage: React.FC = () => {
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
-              <h3 className="text-sm font-bold text-slate-800">Nội dung hồ sơ dự án {verification.projectVersion ? 'v' + verification.projectVersion + '.0' : ''}</h3>
-              <p className="text-xs text-slate-500">{detail.projectDataSource === 'Snapshot' ? 'Bản chụp lúc gửi thẩm định' : detail.projectDataSource === 'CurrentProject' ? 'Dữ liệu hiện tại — không có bản chụp hồ sơ cũ' : ''}{detail.projectSnapshotCapturedAt ? ' · ' + formatDate(detail.projectSnapshotCapturedAt) : ''}</p>
+              <h3 className="text-sm font-bold text-slate-800">Chi tiết nội dung dự án</h3>
+              {detail.projectSnapshotCapturedAt && <p className="text-xs text-slate-500">Thời điểm lưu hồ sơ: {formatDate(detail.projectSnapshotCapturedAt)}</p>}
               <ProjectDossierDetails project={project} />
             </div>
-            {detail.currentProject && <details className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-              <summary className="font-semibold cursor-pointer">Dự án hiện tại v{detail.currentProjectVersion}.0 (khác hồ sơ thẩm định)</summary>
-              <div className="mt-4 space-y-3"><h4 className="font-semibold">{detail.currentProject.title}</h4><p>{detail.currentProject.description}</p>
-              <p>Chuyên ngành: {detail.currentProject.specialization?.name || 'Chưa xác định'}</p>
-              <p>Kỹ năng: {detail.currentProject.skills?.map(x => x.skillName).join(', ') || 'Chưa có'}</p>
-              <p>Thành viên: {detail.currentProject.members?.map(x => x.fullName + ' (' + x.role + ')').join(', ') || 'Chưa có'}</p>
-              <ProjectDossierDetails project={detail.currentProject} /></div>
-            </details>}
             {/* Project Skills Section */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1046,13 +1063,13 @@ export const ProjectVerificationDetailPage: React.FC = () => {
                   </h3>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                    {project.externalDetails.repositoryUrl && (
+                    {safeProjectUrl(project.externalDetails.repositoryUrl) && (
                       <div className="space-y-1">
                         <span className="text-slate-400 font-medium">Mã nguồn (Repository):</span>
                         <a
-                          href={project.externalDetails.repositoryUrl}
+                          href={safeProjectUrl(project.externalDetails.repositoryUrl)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="font-medium text-blue-600 hover:text-blue-800 flex items-center gap-1 truncate"
                         >
                           <GitBranch className="w-3.5 h-3.5 shrink-0" />
@@ -1062,13 +1079,13 @@ export const ProjectVerificationDetailPage: React.FC = () => {
                       </div>
                     )}
 
-                    {project.externalDetails.demoUrl && (
+                    {safeProjectUrl(project.externalDetails.demoUrl) && (
                       <div className="space-y-1">
                         <span className="text-slate-400 font-medium">Bản trình diễn (Demo):</span>
                         <a
-                          href={project.externalDetails.demoUrl}
+                          href={safeProjectUrl(project.externalDetails.demoUrl)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="font-medium text-blue-600 hover:text-blue-800 flex items-center gap-1 truncate"
                         >
                           <Globe className="w-3.5 h-3.5 shrink-0" />
@@ -1104,6 +1121,26 @@ export const ProjectVerificationDetailPage: React.FC = () => {
                     )}
                 </div>
               )}
+
+            {detail.currentProject && <details key={verification.id} className="bg-slate-50 rounded-xl border border-slate-300 shadow-sm p-6">
+              <summary className="font-semibold cursor-pointer">Xem thông tin dự án hiện tại · {currentVersionLabel}</summary>
+              <div className="mt-4 space-y-3 text-sm break-words">
+                <h4 className="font-semibold text-slate-900">{detail.currentProject.title}</h4>
+                <p className="whitespace-pre-wrap">{detail.currentProject.description}</p>
+                <p>Chuyên ngành: {detail.currentProject.specialization?.name || 'Chưa xác định'}</p>
+                <p>Kỹ năng: {detail.currentProject.skills?.map(x => x.skillName).join(', ') || 'Chưa có'}</p>
+                <p>Thành viên: {detail.currentProject.members?.map(x => x.fullName + ' (' + x.role + ')').join(', ') || 'Chưa có'}</p>
+                <ProjectDossierDetails project={detail.currentProject} />
+                {detail.currentProject.externalDetails && <div className="space-y-2 border-t border-slate-200 pt-3">
+                  <h4 className="font-semibold">Thông tin dự án ngoài hệ thống</h4>
+                  {detail.currentProject.externalDetails.submitterRole && <p>Vai trò người nộp: {detail.currentProject.externalDetails.submitterRole}</p>}
+                  {detail.currentProject.externalDetails.submitterContribution && <p>Đóng góp: {detail.currentProject.externalDetails.submitterContribution}</p>}
+                  {detail.currentProject.externalDetails.members?.length ? <p>Thành viên khai báo: {detail.currentProject.externalDetails.members.map(m => `${m.name}${m.role ? ` (${m.role})` : ''}`).join(', ')}</p> : null}
+                  {detail.currentProject.externalDetails.features?.length ? <p>Tính năng: {detail.currentProject.externalDetails.features.join(', ')}</p> : null}
+                  {[detail.currentProject.externalDetails.repositoryUrl, detail.currentProject.externalDetails.demoUrl].filter(Boolean).map((url, i) => <p key={i}>{safeProjectUrl(url) ? <a href={safeProjectUrl(url)} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline break-words">{url}</a> : 'Không mở được liên kết'}</p>)}
+                </div>}
+              </div>
+            </details>}
 
             {/* Booking & Meetings Info */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
@@ -1228,15 +1265,13 @@ export const ProjectVerificationDetailPage: React.FC = () => {
         )}
 
         {activeTab === 'report' && (
-          <VerificationReportView
-            reports={
-              finalResult?.reports ||
-              assignments
-                .map((a) => a.report)
-                .filter((r): r is NonNullable<typeof r> => Boolean(r))
-            }
-            rubricSnapshot={detail.assessmentRubric}
-          />
+          <div className="space-y-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <p className="text-sm font-semibold text-slate-800">Báo cáo của yêu cầu thẩm định · {versionLabel}</p>
+              {sourceWarning && <p className="mt-1 text-xs text-amber-800">{sourceWarning}</p>}
+            </div>
+            <VerificationReportView reports={reports} rubricSnapshot={detail.assessmentRubric} assignmentLabels={Object.fromEntries(assignments.map(a => [a.id, [a.assignedToFullName || verificatorNameMap[a.assignedToUserId], verificationAssignmentStatusLabels[a.status], formatDate(a.assignedAt)].filter(Boolean).join(' · ')]))} />
+          </div>
         )}
 
         {activeTab === 'payments' && (
@@ -1437,7 +1472,7 @@ export const ProjectVerificationDetailPage: React.FC = () => {
         onClose={() => setIsUpdateSpecializationOpen(false)}
         projectId={project.id}
         projectTitle={project.title}
-        currentSpecialization={project.specialization}
+        currentSpecialization={detail.currentProject ? detail.currentProject.specialization : project.specialization}
         onSuccess={handleSpecializationUpdated}
       />
 
@@ -1463,28 +1498,43 @@ function ProjectDossierDetails({ project }: { project: VerificationProjectRespon
   const d = project.details;
   const r = d?.results;
   const fields: [string, string | string[] | null | undefined][] = [
-    ['Mô tả chi tiết', d?.description], ['Ngày bắt đầu', d?.startDate], ['Ngày kết thúc', d?.actualEndDate],
-    ['Tính năng', d?.features], ['Công nghệ', project.technologies], ['Vấn đề', r?.problem], ['Giải pháp', r?.solution],
+    ['Mô tả chi tiết', d?.description],
+    ['Tính năng', d?.features], ['Vấn đề', r?.problem], ['Giải pháp', r?.solution],
     ['Mục tiêu', r?.objectives], ['Kết quả đạt được', r?.achievements], ['Sản phẩm dự kiến', r?.expectedProduct],
     ['Giá trị', r?.expectedValue], ['Hướng phát triển', r?.expectedGrowth],
   ];
-  const safeUrl = (url?: string | null) => { try { const u = new URL(url || ''); return ['http:', 'https:'].includes(u.protocol) ? u.href : undefined; } catch { return undefined; } };
+  const safeUrl = safeProjectUrl;
   const links = [
     ...(d?.documents || []).map(x => ({ name: x.name, url: x.url, kind: 'Tài liệu' })),
     ...(d?.media || []).map(x => ({ name: x.name, url: x.url, kind: 'Hình ảnh / Video' })),
     ...(d?.links || []).map(x => ({ name: x.label, url: x.url, kind: 'Liên kết' })),
   ];
-  return <div className="space-y-4 text-sm">
-    {safeUrl(project.logoUrl) && <img src={safeUrl(project.logoUrl)} alt="Logo dự án" className="max-h-28 max-w-full object-contain rounded" />}
+  return <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 text-sm break-words">
+    <div className="lg:col-span-2 min-w-0 space-y-4">
     {fields.filter(([,v]) => Array.isArray(v) ? v.length > 0 : !!v).map(([label, v]) => <div key={label}>
       <p className="text-xs font-semibold text-slate-500">{label}</p>
       {Array.isArray(v) ? <ul className="list-disc pl-5">{v.map((x,i) => <li key={i}>{x}</li>)}</ul> : <p className="whitespace-pre-wrap break-words">{v}</p>}
     </div>)}
     {links.length > 0 && <div><p className="font-semibold">Tài liệu và minh chứng</p><ul className="space-y-2 mt-2">
-      {links.map((x,i) => <li key={i}>{x.kind}: {safeUrl(x.url) ? <a className="text-blue-700 underline break-words" href={safeUrl(x.url)} target="_blank" rel="noopener noreferrer">{x.name || x.url}</a> : x.name}</li>)}
+      {links.map((x,i) => <li key={i}>{x.kind}: {safeUrl(x.url) ? <a className="text-blue-700 underline break-words" href={safeUrl(x.url)} target="_blank" rel="noopener noreferrer">{x.name || x.url}</a> : <span className="text-slate-500">{x.name || 'Tệp'} (Không mở được liên kết)</span>}</li>)}
     </ul></div>}
     {project.recruitment && <div><p className="font-semibold">Thông tin tuyển thành viên</p><p>{project.recruitment.description}</p>
+      {project.recruitment.deadline && <p className="text-xs text-slate-500">Hạn tuyển: {new Date(project.recruitment.deadline).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}
       {project.recruitment.positions?.map(p => <div key={p.id} className="mt-2 border-t pt-2"><p className="font-medium">{p.name} · {p.quantity} vị trí</p><p>{p.jobDescription}</p><p>{p.technologies?.join(', ')}</p><p>{p.skills?.join(', ')}</p><p>{p.requirements?.join('; ')}</p><p>{p.benefits?.join('; ')}</p></div>)}
     </div>}
+    </div>
+    <aside className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4 self-start">
+      <ProjectDossierLogo key={project.logoUrl ?? project.id} url={safeUrl(project.logoUrl)} />
+      {project.technologies?.length ? <div><p className="text-xs font-semibold text-slate-500 mb-2">Công nghệ</p><div className="flex flex-wrap gap-1.5">{project.technologies.map((tech, i) => <span key={i} className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700">{tech}</span>)}</div></div> : null}
+      {(d?.startDate || d?.actualEndDate) && <div className="space-y-2">
+        {d.startDate && <div><p className="text-xs text-slate-500">Ngày bắt đầu</p><p>{d.startDate}</p></div>}
+        {d.actualEndDate && <div><p className="text-xs text-slate-500">Ngày kết thúc</p><p>{d.actualEndDate}</p></div>}
+      </div>}
+    </aside>
   </div>;
+}
+
+function ProjectDossierLogo({ url }: { url?: string }) {
+  const [failed, setFailed] = useState(false);
+  return url && !failed ? <img src={url} onError={() => setFailed(true)} alt="Logo dự án" className="max-h-28 max-w-full object-contain rounded" /> : <div className="w-16 h-16 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center" aria-label="Không có logo dự án"><FolderKanban className="w-7 h-7" /></div>;
 }

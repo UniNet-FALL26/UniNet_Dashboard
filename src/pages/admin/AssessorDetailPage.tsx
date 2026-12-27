@@ -53,6 +53,7 @@ import { AccountAvatar } from '../../components/management/ManagementUI';
 import { AssessorSpecializationsPanel } from '../../components/admin/AssessorSpecializationsPanel';
 import { AssessorOnboardingDetailView } from '../../components/admin/AssessorOnboardingDetailView';
 import { getCriterionLabelVi, getConditionLabelVi } from '../../utils/assessment-labels';
+import { formatProjectVersion } from '../../utils/project-version';
 
 type DetailTabKey = 'profile' | 'onboarding' | 'history';
 
@@ -305,7 +306,11 @@ export const AssessorDetailPage: React.FC = () => {
     } catch (err: unknown) {
       if (!controller.signal.aborted) {
         setAssignmentDetailError(
-          getApiErrorMessage(err, 'Không thể tải chi tiết ca thẩm định.')
+          axios.isAxiosError(err) && err.response?.status === 404
+            ? 'Không tìm thấy ca thẩm định.'
+            : axios.isAxiosError(err) && err.response?.status === 403
+              ? 'Bạn không có quyền xem thông tin này.'
+              : getApiErrorMessage(err, 'Không thể tải chi tiết ca thẩm định. Vui lòng thử lại.')
         );
         setIsLoadingAssignmentDetail(false);
       }
@@ -958,6 +963,10 @@ export const AssessorDetailPage: React.FC = () => {
                       </span>
                     </div>
                     <div>
+                      <span className="text-slate-500 block">Phiên bản thẩm định</span>
+                      <span className="font-semibold text-slate-900">{formatProjectVersion(assignmentDetail.projectVersion)}</span>
+                    </div>
+                    <div>
                       <span className="text-slate-500 block">Trạng thái ca</span>
                       <span className="font-semibold text-slate-900">
                         {verificationAssignmentStatusLabels[assignmentDetail.assignment.status] || '—'}
@@ -977,7 +986,7 @@ export const AssessorDetailPage: React.FC = () => {
                     </div>
                     {assignmentDetail.projectSnapshotCapturedAt && (
                       <div className="sm:col-span-2">
-                        <span className="text-slate-500 block">Thời điểm chụp snapshot dự án</span>
+                        <span className="text-slate-500 block">Thời điểm lưu hồ sơ</span>
                         <span className="text-slate-700">
                           {formatAssessorDateTime(assignmentDetail.projectSnapshotCapturedAt)}
                         </span>

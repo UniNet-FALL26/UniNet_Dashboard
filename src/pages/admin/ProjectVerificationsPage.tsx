@@ -27,6 +27,7 @@ import {
 } from '../../types/admin-project-verifications';
 import axios from 'axios';
 import { getApiErrorMessage } from '../../services/api';
+import { formatProjectVersion } from '../../utils/project-version';
 import { SPECIALIZATION_ERROR_MESSAGES } from '../../utils/admin-verification-helpers';
 
 type TabMode = 'all' | 'pending' | 'overdue';
@@ -350,7 +351,8 @@ export const ProjectVerificationsPage: React.FC = () => {
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-slate-50/80 text-slate-600 border-b border-slate-200 font-semibold">
-                                    <th className="py-3.5 px-4">Dự án</th>
+                  <th className="py-3.5 px-4">Dự án</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Phiên bản</th>
                   <th className="py-3.5 px-3">Trạng thái thẩm định</th>
                   <th className="py-3.5 px-3">Trạng thái đặt lịch</th>
                   <th className="py-3.5 px-4">Lịch hẹn dự kiến</th>
@@ -377,6 +379,12 @@ export const ProjectVerificationsPage: React.FC = () => {
                       {/* Project Title */}
                       <td className="py-3.5 px-4 font-medium text-slate-900 max-w-xs truncate">
                         {item.projectTitle}
+                      </td>
+
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <span className="inline-flex rounded-md border border-slate-200 bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
+                          {formatProjectVersion(item.projectVersion)}
+                        </span>
                       </td>
 
                       {/* Verification Status */}
