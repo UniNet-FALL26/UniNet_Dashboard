@@ -23,11 +23,13 @@ import { getCriterionLabelVi, getConditionLabelVi } from '../../utils/assessment
 interface VerificationReportViewProps {
   reports: VerificationReportResponse[];
   rubricSnapshot?: AssessmentRubric | null;
+  assignmentLabels?: Record<string, string>;
 }
 
 export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
   reports,
   rubricSnapshot,
+  assignmentLabels,
 }) => {
   const formatDate = (dateStr?: string | null) => {
     if (!dateStr) return '—';
@@ -45,7 +47,7 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
     return (
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-12 text-center text-slate-500">
         <FileText className="w-12 h-12 mx-auto text-slate-300 mb-3" />
-        <h4 className="text-base font-semibold text-slate-700">Chưa có báo cáo thẩm định</h4>
+        <h4 className="text-base font-semibold text-slate-700">Chưa có báo cáo thẩm định cho yêu cầu này</h4>
         <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
           Thẩm định viên được phân công chưa nộp báo cáo đánh giá cho hồ sơ này. Sau khi cuộc họp kết thúc và báo cáo được gửi, kết quả sẽ tự động hiển thị tại đây.
         </p>
@@ -53,8 +55,20 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
     );
   }
 
-  // Lấy báo cáo mới nhất (hoặc báo cáo chốt)
-  const report = reports[reports.length - 1];
+  return <div className="space-y-6">
+    {reports.map((report, index) => <div key={report.id} className="space-y-3">
+      {reports.length > 1 && <h3 className="text-sm font-semibold text-slate-700">Báo cáo {index + 1}/{reports.length}</h3>}
+      {assignmentLabels?.[report.assignmentId] && <p className="text-xs text-slate-600">Ca thẩm định: {assignmentLabels[report.assignmentId]}</p>}
+      <SingleVerificationReport report={report} rubricSnapshot={rubricSnapshot} formatDate={formatDate} />
+    </div>)}
+  </div>;
+};
+
+function SingleVerificationReport({ report, rubricSnapshot, formatDate }: {
+  report: VerificationReportResponse;
+  rubricSnapshot?: AssessmentRubric | null;
+  formatDate: (date?: string | null) => string;
+}) {
   const assessment = report.assessment;
   const outcome = report.outcome ?? assessment?.outcome ?? ProjectVerificationStatus.Pending;
 
@@ -63,11 +77,12 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
     projectVerificationStatusStyles[ProjectVerificationStatus.Pending];
 
   // Helper map rubric descriptions
-  const rubricCriteria = rubricSnapshot?.criteria || assessment?.rubric?.criteria || [];
+  const rubric = assessment?.rubric ?? rubricSnapshot;
+  const rubricCriteria = rubric?.criteria || [];
   const allCriteriaWeights = rubricCriteria.map((c) => c.weight);
   const criteriaMap = new Map(rubricCriteria.map((c) => [c.code, c]));
   const conditionsMap = new Map(
-    (rubricSnapshot?.conditions || assessment?.rubric?.conditions || []).map((c) => [c.code, c])
+    (rubric?.conditions || []).map((c) => [c.code, c])
   );
 
   return (
@@ -112,22 +127,21 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
               <div className="flex items-center gap-2">
                 <Award className="w-5 h-5 text-indigo-600" />
                 <span className="text-sm font-semibold text-slate-800">
-                  Rubric áp dụng: {assessment.rubric?.code || 'UAS-SOFTWARE-PROJECT'} (Phiên bản: {assessment.rubric?.version || '1.0'})
+                  Rubric áp dụng: {rubric?.code ?? 'Không xác định'}{rubric?.version ? ` (Phiên bản: ${rubric.version})` : ''}
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
-                Điểm sàn đạt chuẩn: <span className="font-bold text-slate-700">{assessment.rubric?.passingScore ?? 65}/100</span>
-              </p>
+              {rubric?.passingScore != null && <p className="text-xs text-slate-500">
+                Điểm sàn đạt chuẩn: <span className="font-bold text-slate-700">{rubric.passingScore}/100</span>
+              </p>}
             </div>
 
             <div className="flex items-center gap-3">
               <div className="text-right">
                 <span className="text-xs text-slate-500 block">Tổng điểm đạt được</span>
                 <span className="text-2xl font-black text-slate-900">
-                  {assessment.totalScore !== null && assessment.totalScore !== undefined
-                    ? `${assessment.totalScore.toFixed(2)}`
-                    : 'N/A'}
-                  <span className="text-sm font-normal text-slate-400">/100</span>
+                  {typeof assessment.totalScore === 'number' && Number.isFinite(assessment.totalScore)
+                    ? <>{assessment.totalScore.toFixed(2)}<span className="text-sm font-normal text-slate-400">/100</span></>
+                    : <span className="text-sm text-slate-500">Chưa có điểm</span>}
                 </span>
               </div>
             </div>
@@ -136,21 +150,11 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
 
         {/* Narrative sections */}
         <div className="grid grid-cols-1 gap-4 pt-2">
-          {/* Summary */}
-          <div className="space-y-1.5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              1. Tóm tắt kết quả
-            </h4>
-            <div className="p-3.5 bg-slate-50 rounded-lg text-sm text-slate-800 whitespace-pre-wrap leading-relaxed border border-slate-100">
-              {report.summary}
-            </div>
-          </div>
-
           {/* Findings */}
           {report.findings && (
             <div className="space-y-1.5">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                2. Phát hiện & Minh chứng đối chiếu
+                Phát hiện & Minh chứng đối chiếu
               </h4>
               <div className="p-3.5 bg-slate-50 rounded-lg text-sm text-slate-800 whitespace-pre-wrap leading-relaxed border border-slate-100">
                 {report.findings}
@@ -162,7 +166,7 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
           {report.recommendations && (
             <div className="space-y-1.5">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                3. Khuyến nghị & Định hướng
+                Khuyến nghị & Định hướng
               </h4>
               <div className="p-3.5 bg-slate-50 rounded-lg text-sm text-slate-800 whitespace-pre-wrap leading-relaxed border border-slate-100">
                 {report.recommendations}
@@ -219,8 +223,7 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
                           </span>
                         ) : (
                           <span
-                            className={`font-bold text-sm ${(item.score ?? 0) >= 65 ? 'text-emerald-600' : 'text-rose-600'
-                              }`}
+                            className="font-bold text-sm text-slate-800"
                           >
                             {item.score}
                           </span>
@@ -317,4 +320,4 @@ export const VerificationReportView: React.FC<VerificationReportViewProps> = ({
       )}
     </div>
   );
-};
+}
