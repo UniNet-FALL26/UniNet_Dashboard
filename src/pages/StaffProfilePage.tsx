@@ -8,6 +8,7 @@ import { dashboardSession } from '../services/dashboard-session';
 import { getApiErrorMessage } from '../services/api';
 import { staffAvatarUrl, staffProfileForm, staffProfileLimits, staffProfilePayload, validateStaffProfile, type StaffProfileForm, type StaffProfileErrors } from '../utils/staff-profile';
 import { StaffAvatar } from '../components/layout/StaffAvatar';
+import { StaffAvatarEditor } from '../components/profile/StaffAvatarEditor';
 import type { Account } from '../types/auth';
 
 const fields: { key: keyof StaffProfileForm; label: string; type?: string; wide?: boolean; required?: boolean; placeholder?: string }[] = [
@@ -21,6 +22,7 @@ const fields: { key: keyof StaffProfileForm; label: string; type?: string; wide?
 
 function errorMessage(error: unknown, fallback: string): string {
   if (axios.isAxiosError(error)) {
+    if (error.response?.data?.code === 'INVALID_PORTRAIT_ASSET') return 'Backend chưa chấp nhận ảnh vừa tải lên cho hồ sơ nhân sự. Vui lòng liên hệ quản trị viên để kiểm tra quyền sở hữu ảnh.';
     const status = error.response?.status;
     if (status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
     if (status === 403) return 'Bạn không có quyền cập nhật hồ sơ này hoặc tài khoản không còn hoạt động.';
@@ -43,6 +45,7 @@ function StaffProfileEditor({ accountId, roleName }: { accountId: string; roleNa
   const [reload, setReload] = useState(0);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [avatarPending, setAvatarPending] = useState(false);
   const [errors, setErrors] = useState<StaffProfileErrors>({});
   const [saveError, setSaveError] = useState('');
   const [notice, setNotice] = useState('');
@@ -78,12 +81,13 @@ function StaffProfileEditor({ accountId, roleName }: { accountId: string; roleNa
 
   const cancel = () => {
     setForm(staffProfileForm(account?.profile));
+    setAvatarPending(false);
     setErrors({}); setSaveError(''); setNotice(''); setEditing(false);
   };
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!account || !editing || saveRequest.current) return;
+    if (!account || !editing || avatarPending || saveRequest.current) return;
     setNotice(''); setSaveError('');
     const issues = validateStaffProfile(form, account.profile.avatarUrl ?? '');
     setErrors(issues);
@@ -133,13 +137,8 @@ function StaffProfileEditor({ accountId, roleName }: { accountId: string; roleNa
             <p className="text-sm font-medium text-slate-800 break-all">{account.email}</p>
             <p className="text-xs text-slate-400">Email đăng nhập và vai trò không thể chỉnh sửa tại đây.</p>
           </div>
-          {editing && <div className="border-t border-slate-100 pt-4 space-y-2">
-            <label htmlFor="staff-avatarUrl" className="block text-sm font-semibold text-slate-700">Đường dẫn ảnh đại diện</label>
-            <input id="staff-avatarUrl" type="text" inputMode="url" value={form.avatarUrl} onChange={e => change('avatarUrl', e.target.value)} disabled={saving} aria-invalid={!!errors.avatarUrl} aria-describedby={errors.avatarUrl ? 'staff-avatarUrl-error' : undefined} placeholder="https://..." className={inputStyle} />
-            {errors.avatarUrl && <p id="staff-avatarUrl-error" className="text-xs text-red-600">{errors.avatarUrl}</p>}
-            <p className="text-xs text-slate-500">Nhập URL ảnh HTTP/HTTPS hợp lệ. Để trống nếu không sử dụng ảnh đại diện.</p>
-            {form.avatarUrl && <button type="button" disabled={saving} className="text-xs font-semibold text-red-600 hover:text-red-800" onClick={() => change('avatarUrl', '')}>Xóa ảnh đại diện</button>}
-          </div>}
+          {editing && <StaffAvatarEditor value={form.avatarUrl} accountId={accountId} disabled={saving} onChange={url => change('avatarUrl', url)} onPendingChange={setAvatarPending} />}
+          {errors.avatarUrl && <p role="alert" className="text-xs text-red-600">{errors.avatarUrl}</p>}
         </section>
         <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -155,9 +154,9 @@ function StaffProfileEditor({ accountId, roleName }: { accountId: string; roleNa
             </div>)}
           </div>
           {editing && <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-4">
-            {changed && <p className="mr-auto text-xs text-amber-700 self-center">Có thay đổi chưa lưu</p>}
+            {(changed || avatarPending) && <p className="mr-auto text-xs text-amber-700 self-center">{avatarPending ? 'Xác nhận hoặc hủy ảnh đang chọn trước khi lưu.' : 'Có thay đổi chưa lưu'}</p>}
             <button type="button" onClick={cancel} disabled={saving} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><X size={16} />Hủy</button>
-            <button type="submit" disabled={saving || !changed} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}{saving ? 'Đang lưu...' : 'Lưu thay đổi'}</button>
+            <button type="submit" disabled={saving || avatarPending || !changed} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}{saving ? 'Đang lưu...' : 'Lưu thay đổi'}</button>
           </div>}
         </section>
       </div>
