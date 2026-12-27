@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type {
   User,
@@ -7,6 +7,7 @@ import type {
   LoginRequest,
   LoginResult,
   LoginResponse,
+  Account,
 } from '../types/auth';
 import { mockAccounts } from '../data/mockAccount';
 import { authService } from '../services/auth.service';
@@ -30,6 +31,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   });
   const [isLoading] = useState(false);
+
+  const syncStaffAccount = useCallback((account: Account, expectedGeneration: string): boolean => {
+    const updated = authService.syncStaffAccount(account, expectedGeneration);
+    if (!updated) return false;
+    setCurrentUser(updated);
+    return true;
+  }, []);
 
   // Khôi phục kiểm tra phiên làm việc từ localStorage khi F5 hoặc mở tab mới
   useEffect(() => {
@@ -193,6 +201,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         login,
         logout,
+        syncStaffAccount,
         switchRoleForDev,
         loginWithMock,
       }}
