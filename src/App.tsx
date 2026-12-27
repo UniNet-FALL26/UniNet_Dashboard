@@ -9,6 +9,7 @@ import { isPathAllowedForRole, roleDefaultRoutes } from './data/navigation';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { UnauthorizedPage } from './pages/UnauthorizedPage';
+import { StaffProfilePage } from './pages/StaffProfilePage';
 
 // Admin Pages
 import { FinancePage } from './pages/admin/FinancePage';
@@ -141,6 +142,7 @@ export const App: React.FC = () => {
             }
           >
             <Route index element={<Navigate to="/admin/users" replace />} />
+            <Route path="profile" element={<StaffProfilePage />} />
             <Route path="users" element={<UsersPage />} />
             <Route path="users/:id" element={<UserDetailPage />} />
             <Route path="staff" element={<StaffPage />} />
@@ -199,6 +201,7 @@ export const App: React.FC = () => {
             }
           >
             <Route index element={<Navigate to="/moderator/advertisements" replace />} />
+            <Route path="profile" element={<StaffProfilePage />} />
             <Route path="projects/*" element={<RemovedProjectModerationNotice />} />
             <Route path="community-posts" element={<CommunityPostsPage />} />
             <Route path="complaints" element={<ComplaintsPage />} />
@@ -228,6 +231,7 @@ export const App: React.FC = () => {
             }
           >
             <Route index element={<Navigate to="statistics" replace />} />
+            <Route path="profile" element={<StaffProfilePage />} />
             <Route path="statistics" element={<AccountantStatisticsPage />} />
             <Route path="withdrawals" element={<AccountantWithdrawalsPage />} />
             <Route path="refunds" element={<AccountantRefundsPage />} />
@@ -247,6 +251,7 @@ export const App: React.FC = () => {
             }
           >
             <Route index element={<Navigate to="student-verifications" replace />} />
+            <Route path="profile" element={<StaffProfilePage />} />
             <Route path="student-verifications" element={<AccountVerificationsPage kind="student" />} />
             <Route path="student-verifications/:id" element={<AccountVerificationDetailPage kind="student" />} />
             <Route path="partner-verifications" element={<AccountVerificationsPage kind="partner" />} />

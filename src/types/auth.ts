@@ -33,6 +33,16 @@ export interface Account {
   profileComplete: boolean;
 }
 
+export interface StaffProfileRequest {
+  fullName: string;
+  nickname: string | null;
+  avatarUrl: string | null;
+  bio: string | null;
+  contactEmail: string | null;
+  phone: string | null;
+  address: string | null;
+}
+
 // Tham số request khi gọi /auth/login (POST)
 export interface LoginRequest {
   email: string;
@@ -92,6 +102,7 @@ export interface AuthContextType {
     rememberMe?: boolean
   ) => Promise<LoginResult>;
   logout: () => void;
+  syncStaffAccount: (account: Account, expectedGeneration: string) => boolean;
   switchRoleForDev?: (role: UserRole) => void;
   loginWithMock?: (email: string, password: string) => Promise<LoginResult>;
 }

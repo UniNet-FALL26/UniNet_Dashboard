@@ -1,7 +1,8 @@
 import type { Account } from '../types/auth';
 import { dashboardRole, isDashboardRole } from '../utils/dashboard-role-access';
 import apiClient from './api';
-import { SESSION_GENERATION_KEY } from './dashboard-session';
+import { SESSION_GENERATION_KEY, dashboardSession } from './dashboard-session';
+import { mergeStaffAccount } from '../utils/staff-profile';
 import type {
   LoginRequest,
   LoginResponse,
@@ -136,6 +137,18 @@ export const authService = {
     localStorage.setItem(STORAGE_KEYS.EXPIRES_AT, data.expiresAt);
     localStorage.setItem(STORAGE_KEYS.ACCOUNT, JSON.stringify(data.account));
     localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+  },
+
+  syncStaffAccount(account: Account, expectedGeneration: string): User | null {
+    const session = dashboardSession();
+    if (!session || session.generation !== expectedGeneration || session.accountId !== account.id) return null;
+    const user = authService.getStoredUser();
+    if (!user || user.id !== account.id || dashboardRole(account.role) !== user.role || !account.profile?.id) return null;
+    const updated = mergeStaffAccount(user, account);
+    // Do not replace tokens or session generation when updating profile information.
+    localStorage.setItem(STORAGE_KEYS.ACCOUNT, JSON.stringify(account));
+    localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(updated));
+    return updated;
   },
 
   /**

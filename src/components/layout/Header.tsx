@@ -1,9 +1,10 @@
 import React from 'react';
-import { Menu, LogOut, ShieldCheck, ChevronRight } from 'lucide-react';
+import { Menu, LogOut, ChevronRight } from 'lucide-react';
 import { NotificationBell } from '../notifications/NotificationBell';
 import { useAuth } from '../../context/AuthContext';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { isDetailDashboardPath } from '../../data/navigation';
+import { StaffAvatar } from './StaffAvatar';
 
 interface HeaderProps {
   onToggleSidebar: () => void;
@@ -40,7 +41,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
               <React.Fragment key={index}>
                 <ChevronRight className="w-3.5 h-3.5 mx-1.5 text-slate-300" />
                 <span className="truncate text-slate-700 font-semibold capitalize">
-                  {part.replace('-', ' ')}
+                  {part === 'profile' ? 'Hồ sơ cá nhân' : part.replace('-', ' ')}
                 </span>
               </React.Fragment>
             ))}
@@ -55,18 +56,17 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
 
         {/* Huy hiệu vai trò & Tài khoản */}
         <div className="flex items-center gap-3 pl-2 sm:pl-3 border-l border-slate-200">
-          <div className="hidden sm:block text-right">
-            <div className="text-xs font-bold text-slate-800 leading-tight">
-              {currentUser.name}
+          <Link to={`/${currentUser.role}/profile`} title="Hồ sơ cá nhân" aria-label="Hồ sơ cá nhân" className="flex items-center gap-2 rounded-xl p-1 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors">
+            <div className="hidden sm:block max-w-40 text-right">
+              <div className="truncate text-xs font-bold text-slate-800 leading-tight">
+                {currentUser.name}
+              </div>
+              <div className="truncate text-[10px] text-slate-400 font-medium">
+                {currentUser.roleName}
+              </div>
             </div>
-            <div className="text-[10px] text-slate-400 font-medium">
-              {currentUser.roleName}
-            </div>
-          </div>
-
-          <div className="w-8 h-8 rounded-full bg-blue-600/10 text-blue-600 border border-blue-200 flex items-center justify-center font-bold text-xs">
-            <ShieldCheck className="w-4 h-4" />
-          </div>
+            <StaffAvatar name={currentUser.name} url={currentUser.avatar} className="size-9 text-sm" />
+          </Link>
 
           <button
             type="button"

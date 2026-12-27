@@ -7,6 +7,7 @@ import { roleNavigationConfig } from '../../data/navigation';
 import { SidebarItem } from './SidebarItem';
 import { useAdminManagement } from '../../context/admin-management-context';
 import type { NavigationItem } from '../../types/navigation';
+import { StaffAvatar } from './StaffAvatar';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -190,10 +191,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, collapsed = f
         {/* Thông tin tài khoản người dùng & Đăng xuất ở chân Sidebar */}
         <div className={'p-3.5 border-t border-slate-100 bg-slate-50/60 ' + (collapsed ? 'lg:hidden' : '')}>
           <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-slate-200/80 shadow-xs">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center flex-shrink-0">
-                {currentUser.name.charAt(0).toUpperCase()}
-              </div>
+            <NavLink to={`/${currentUser.role}/profile`} onClick={onClose} title="Hồ sơ cá nhân" aria-label="Hồ sơ cá nhân" className="flex items-center gap-2.5 min-w-0 flex-1 rounded-lg hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500">
+              <StaffAvatar name={currentUser.name} url={currentUser.avatar} className="size-9 text-sm" />
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-slate-800 truncate">
                   {currentUser.name}
@@ -202,7 +201,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, collapsed = f
                   {currentUser.email}
                 </p>
               </div>
-            </div>
+            </NavLink>
 
             <button
               type="button"
