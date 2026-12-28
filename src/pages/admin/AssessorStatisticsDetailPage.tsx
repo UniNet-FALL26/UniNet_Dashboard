@@ -36,6 +36,17 @@ interface KpiCardProps {
   timeZone: string;
 }
 
+const inclusiveEndDate = (endExclusive: string, timeZone: string) => {
+  const end = Date.parse(endExclusive);
+  if (!Number.isFinite(end)) return '—';
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(end - 1));
+};
+
 const KpiCard: React.FC<KpiCardProps> = ({
   title,
   subtitle,
@@ -92,17 +103,20 @@ const KpiCard: React.FC<KpiCardProps> = ({
         <div className="flex items-center gap-1.5">
           <Calendar className="w-3 h-3 text-blue-500 flex-shrink-0" />
           <span>
-            Kỳ này: {formatStatsDateOnly(period.currentStart, timeZone)} →{' '}
-            {formatStatsDateTime(period.currentEndExclusive, timeZone)}
+            Kỳ này: {formatStatsDateOnly(period.currentStart, timeZone)} –{' '}
+            {inclusiveEndDate(period.currentEndExclusive, timeZone)}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
           <Calendar className="w-3 h-3 text-slate-400 flex-shrink-0" />
           <span>
-            Kỳ trước: {formatStatsDateOnly(period.previousStart, timeZone)} →{' '}
-            {formatStatsDateTime(period.previousEndExclusive, timeZone)}
+            Kỳ trước: {formatStatsDateOnly(period.previousStart, timeZone)} –{' '}
+            {inclusiveEndDate(period.previousEndExclusive, timeZone)}
           </span>
         </div>
+        <p className="text-[10px] text-slate-400 pl-4.5">
+          Tính từ 00:00 đầu kỳ đến hết ngày cuối kỳ ({timeZone})
+        </p>
       </div>
     </div>
   );
@@ -300,7 +314,7 @@ export const AssessorStatisticsDetailPage: React.FC = () => {
               <p className="text-xs text-slate-500 mt-1 flex items-center gap-2 flex-wrap">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5 text-slate-400" />
-                  Cập nhật đến: <strong>{formatStatsDateTime(stats.asOf, stats.timeZone)}</strong>
+                  Cập nhật lúc: <strong>{formatStatsDateTime(stats.asOf, stats.timeZone)}</strong>
                 </span>
                 <span className="text-slate-300">•</span>
                 <span>Múi giờ: {stats.timeZone}</span>
@@ -419,29 +433,29 @@ export const AssessorStatisticsDetailPage: React.FC = () => {
           {/* 4 Period KPI Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <KpiCard
-              title="Ca nhận tuần"
-              subtitle="Theo thời điểm giao ca (AssignedAt), loại trừ ca đã hủy"
+              title="Ca được giao tuần"
+              subtitle="Ca có lịch hẹn trong tuần, không gồm ca hủy/thay thế"
               comparison={stats.weekly}
               period={stats.weekPeriod}
               timeZone={stats.timeZone}
             />
             <KpiCard
-              title="Ca nhận tháng"
-              subtitle="Theo thời điểm giao ca (AssignedAt), loại trừ ca đã hủy"
+              title="Ca được giao tháng"
+              subtitle="Ca có lịch hẹn trong tháng, không gồm ca hủy/thay thế"
               comparison={stats.monthly}
               period={stats.monthPeriod}
               timeZone={stats.timeZone}
             />
             <KpiCard
-              title="Hoàn thành tuần"
-              subtitle="Theo thời điểm hoàn thành (CompletedAt), không phân biệt Pass/Fail"
+              title="Ca hoàn thành tuần"
+              subtitle="Ca thuộc lịch hẹn trong tuần đã hoàn thành (không phân biệt đạt/không đạt)"
               comparison={stats.completedWeekly}
               period={stats.weekPeriod}
               timeZone={stats.timeZone}
             />
             <KpiCard
-              title="Hoàn thành tháng"
-              subtitle="Theo thời điểm hoàn thành (CompletedAt), không phân biệt Pass/Fail"
+              title="Ca hoàn thành tháng"
+              subtitle="Ca thuộc lịch hẹn trong tháng đã hoàn thành (không phân biệt đạt/không đạt)"
               comparison={stats.completedMonthly}
               period={stats.monthPeriod}
               timeZone={stats.timeZone}
@@ -452,22 +466,22 @@ export const AssessorStatisticsDetailPage: React.FC = () => {
           <ComparisonBarChart
             groups={[
               {
-                label: 'Ca nhận tuần',
+                label: 'Ca được giao tuần',
                 current: stats.weekly.currentCount,
                 previous: stats.weekly.previousCount,
               },
               {
-                label: 'Ca nhận tháng',
+                label: 'Ca được giao tháng',
                 current: stats.monthly.currentCount,
                 previous: stats.monthly.previousCount,
               },
               {
-                label: 'Hoàn thành tuần',
+                label: 'Ca hoàn thành tuần',
                 current: stats.completedWeekly.currentCount,
                 previous: stats.completedWeekly.previousCount,
               },
               {
-                label: 'Hoàn thành tháng',
+                label: 'Ca hoàn thành tháng',
                 current: stats.completedMonthly.currentCount,
                 previous: stats.completedMonthly.previousCount,
               },

@@ -199,11 +199,11 @@ export const AssessorStatisticsPage: React.FC = () => {
           </p>
           <ul className="list-disc pl-4 space-y-0.5 text-blue-800">
             <li>
-              Múi giờ theo máy chủ: <strong>{referenceRow?.timeZone || 'Asia/Ho_Chi_Minh'}</strong> (tuần thứ Hai–Chủ Nhật), so sánh cùng tiến độ kỳ trước.
+              Múi giờ Việt Nam (UTC+7). Thống kê theo lịch hẹn trong toàn bộ tuần hoặc tháng, so sánh với toàn bộ kỳ trước.
               {referenceRow?.asOf && (
                 <span className="ml-1 inline-flex items-center gap-1 font-medium text-blue-900">
                   <Clock className="w-3 h-3" />
-                  Cập nhật đến: {formatStatsDateTime(referenceRow.asOf, referenceRow.timeZone)}
+                  Cập nhật lúc: {formatStatsDateTime(referenceRow.asOf, referenceRow.timeZone)}
                 </span>
               )}
             </li>
@@ -277,10 +277,10 @@ export const AssessorStatisticsPage: React.FC = () => {
             <thead className="bg-slate-50/80 text-slate-600 font-bold border-b border-slate-200/80">
               <tr>
                 <th className="p-3.5 pl-4 min-w-[180px]">Tên</th>
-                <th className="p-3.5 whitespace-nowrap">Ca nhận tuần</th>
-                <th className="p-3.5 whitespace-nowrap">Ca nhận tháng</th>
-                <th className="p-3.5 whitespace-nowrap">Hoàn thành tuần</th>
-                <th className="p-3.5 whitespace-nowrap">Hoàn thành tháng</th>
+                <th className="p-3.5 whitespace-nowrap">Ca được giao tuần</th>
+                <th className="p-3.5 whitespace-nowrap">Ca được giao tháng</th>
+                <th className="p-3.5 whitespace-nowrap">Ca hoàn thành tuần</th>
+                <th className="p-3.5 whitespace-nowrap">Ca hoàn thành tháng</th>
                 <th className="p-3.5 whitespace-nowrap text-center">Đang phụ trách</th>
                 <th className="p-3.5 whitespace-nowrap text-center">Quá hạn</th>
                 <th className="p-3.5 pr-4 whitespace-nowrap text-center">Xem chi tiết</th>
