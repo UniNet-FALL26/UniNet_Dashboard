@@ -1,11 +1,14 @@
 import { moneyText as money, refundableVnd } from '../../utils/finance-money';
 import { getDiagnosticLabel, getFinanceErrorMessage } from '../../utils/finance-errors';
+import { translatePaymentDiagnostic } from '../../utils/admin-verification-helpers';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowDownToLine, Eye, Plus, RefreshCw, Wallet } from 'lucide-react';
 import {
   FinanceStatus,
   FinanceTransactionType,
   financeService,
+  getRefundReasonLabel,
+  isSystemRefund,
   type FinanceListFilters,
   type FinanceSummary,
   type LedgerEntry,
@@ -225,17 +228,17 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
     [
       'Tiền thẩm định đang tạm giữ',
       'verificationHeldAmount',
-      'Đã thu chưa quyết toán, trừ hoàn tiền đã chi',
+      'Tiền thực nhận chưa quyết toán hoặc hoàn trả (gồm thiếu/dư)',
     ],
     [
       'Doanh thu nền tảng từ thẩm định',
       'verificationPlatformRevenue',
-      'Phần UniNet từ hồ sơ hoàn tất hợp lệ',
+      'Tính theo phí gói từ hồ sơ hoàn tất hợp lệ (không gồm tiền dư)',
     ],
     [
       'Hoa hồng thẩm định đã ghi nhận',
       'verificationAssessorIncome',
-      'Tổng bút toán hoa hồng đã cộng ví',
+      'Tổng bút toán hoa hồng theo phí gói đã cộng ví',
     ],
   ];
 
@@ -416,12 +419,23 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500">
-              <tr>
-                <th className="p-4">Giao dịch / tài khoản</th>
-                <th className="p-4">Số tiền</th>
-                <th className="p-4">Trạng thái / nội dung</th>
-                <th className="p-4">Thao tác</th>
-              </tr>
+              {tab === 'payments' ? (
+                <tr>
+                  <th className="p-4">Giao dịch / tài khoản</th>
+                  <th className="p-4">Phí thẩm định</th>
+                  <th className="p-4">Thực nhận</th>
+                  <th className="p-4">Chênh lệch</th>
+                  <th className="p-4">Trạng thái / nội dung</th>
+                  <th className="p-4">Thao tác</th>
+                </tr>
+              ) : (
+                <tr>
+                  <th className="p-4">Giao dịch / tài khoản</th>
+                  <th className="p-4">Số tiền</th>
+                  <th className="p-4">Trạng thái / nội dung</th>
+                  <th className="p-4">Thao tác</th>
+                </tr>
+              )}
             </thead>
             <tbody className="divide-y divide-slate-100">
               {list?.items.map((item) => {
@@ -510,6 +524,10 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
                     p.status === FinanceStatus.Success &&
                     BigInt(refundableVnd(p.amount, p.reservedRefund)) > 0n &&
                     access.has('finance.refund.create');
+                  const hasPaidAmount = p.paidAmount !== null && p.paidAmount !== undefined;
+                  const rem = p.remainingAmount !== null && p.remainingAmount !== undefined ? Number(p.remainingAmount) : 0;
+                  const exc = p.excessAmount !== null && p.excessAmount !== undefined ? Number(p.excessAmount) : 0;
+                  const diagLabel = translatePaymentDiagnostic(p.diagnosticCode, 'payment');
                   return (
                     <tr key={p.id}>
                       <td className="p-4">
@@ -523,17 +541,43 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
                         </p>
                         <PaymentSnapshotInline payment={p} />
                       </td>
-                      <td className="p-4">
+                      <td className="p-4 whitespace-nowrap">
                         <p className="font-semibold">{money(p.amount)}</p>
                         <p className="mt-1 text-xs text-slate-500">
                           Đã giữ hoàn: {money(p.reservedRefund)}
                         </p>
+                      </td>
+                      <td className="p-4 whitespace-nowrap">
+                        {hasPaidAmount ? (
+                          <p className="font-semibold text-emerald-700">{money(p.paidAmount as string | number)}</p>
+                        ) : (
+                          <div>
+                            <p className="text-xs font-medium text-slate-500">Chưa xác nhận</p>
+                            <p className="text-[11px] text-slate-400">Ước tính theo phí gói</p>
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-4 whitespace-nowrap text-xs">
+                        {!hasPaidAmount ? (
+                          <span className="text-slate-400">—</span>
+                        ) : exc > 0 ? (
+                          <span className="font-semibold text-sky-700">Dư {money(exc)}</span>
+                        ) : rem > 0 ? (
+                          <span className="font-semibold text-amber-700">Thiếu {money(rem)}</span>
+                        ) : (
+                          <span className="text-emerald-700">Đủ phí</span>
+                        )}
                       </td>
                       <td className="p-4">
                         {paymentStates[p.status] || 'Không xác định'}
                         <p className="text-xs text-slate-500">
                           {p.paymentRef || p.paymentMethod || '—'}
                         </p>
+                        {diagLabel && (
+                          <p className="mt-1 max-w-xs text-xs font-medium text-amber-800">
+                            {diagLabel}
+                          </p>
+                        )}
                       </td>
                       <td className="p-4">
                         <div className="flex flex-wrap items-center gap-2">
@@ -566,6 +610,7 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
                       currentUser?.profile?.id &&
                       r.requestedByUserId === currentUser.profile.id
                   );
+                  const systemGenerated = isSystemRefund(r);
                   const approvalInfo = approvalStates[r.approval] || {
                     label: 'Không xác định',
                     className: 'bg-slate-100 text-slate-700 border border-slate-200',
@@ -585,9 +630,14 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
                       <td className="p-4">
                         <div className="flex flex-wrap items-center gap-2 mb-1">
                           {renderTypeBadge(r.type)}
+                          {systemGenerated && (
+                            <span className="inline-block rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
+                              Hệ thống tự tạo
+                            </span>
+                          )}
                         </div>
                         <p className="max-w-64 break-words text-sm font-medium text-slate-800">
-                          {r.reason || 'Yêu cầu hoàn tiền'}
+                          {getRefundReasonLabel(r.reason)}
                         </p>
                         <p className="mt-1 text-xs text-slate-400">
                           {formatDate(r.requestedAt || r.createdAt)}
@@ -653,14 +703,16 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
                                 >
                                   Duyệt
                                 </button>
-                                <button
-                                  className={managementButton}
-                                  onClick={() =>
-                                    setAction({ kind: 'refund-review', row: r, approve: false })
-                                  }
-                                >
-                                  Từ chối
-                                </button>
+                                {!systemGenerated && (
+                                  <button
+                                    className={managementButton}
+                                    onClick={() =>
+                                      setAction({ kind: 'refund-review', row: r, approve: false })
+                                    }
+                                  >
+                                    Từ chối
+                                  </button>
+                                )}
                               </>
                             ))}
 
@@ -708,7 +760,7 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
               })}
               {list?.items.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="p-10 text-center text-slate-500">
+                  <td colSpan={tab === 'payments' ? 6 : 4} className="p-10 text-center text-slate-500">
                     Chưa có giao dịch.
                   </td>
                 </tr>
@@ -780,9 +832,33 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
                     : 'Dữ liệu cũ',
                 ],
                 ['Gói dịch vụ', paymentDetail.packageName],
-                ['Số tiền', money(paymentDetail.amount)],
+                ['Phí thẩm định', money(paymentDetail.amount)],
+                [
+                  'Thực nhận (PayOS xác nhận)',
+                  paymentDetail.paidAmount !== null && paymentDetail.paidAmount !== undefined
+                    ? money(paymentDetail.paidAmount)
+                    : 'Chưa xác nhận (số liệu lịch sử ước tính theo phí gói)',
+                ],
+                [
+                  'Còn thiếu',
+                  paymentDetail.remainingAmount !== null &&
+                  paymentDetail.remainingAmount !== undefined
+                    ? money(paymentDetail.remainingAmount)
+                    : '—',
+                ],
+                [
+                  'Chuyển dư',
+                  paymentDetail.excessAmount !== null &&
+                  paymentDetail.excessAmount !== undefined
+                    ? money(paymentDetail.excessAmount)
+                    : '—',
+                ],
                 ['Đã giữ hoàn', money(paymentDetail.reservedRefund)],
                 ['Trạng thái', paymentStates[paymentDetail.status] || 'Không xác định'],
+                [
+                  'Chẩn đoán',
+                  translatePaymentDiagnostic(paymentDetail.diagnosticCode, 'payment') || '—',
+                ],
                 ['Phương thức', paymentDetail.paymentMethod || 'PayOS'],
                 ['Mã tham chiếu', paymentDetail.paymentRef],
                 ['Thời gian tạo', formatDate(paymentDetail.createdAt)],
@@ -813,6 +889,10 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
               ],
               ['Số tiền hoàn', money(refundDetail.amount)],
               [
+                'Nguồn yêu cầu',
+                isSystemRefund(refundDetail) ? 'Hệ thống tự tạo' : 'Thủ công',
+              ],
+              [
                 'Trạng thái duyệt',
                 approvalStates[refundDetail.approval]?.label || 'Không xác định',
               ],
@@ -820,7 +900,7 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
                 'Trạng thái hoàn tiền',
                 refundStatusStates[refundDetail.status]?.label || 'Không xác định',
               ],
-              ['Lý do hoàn tiền', refundDetail.reason],
+              ['Lý do hoàn tiền', getRefundReasonLabel(refundDetail.reason)],
               ['Thời gian yêu cầu', formatDate(refundDetail.requestedAt || refundDetail.createdAt)],
               ['Thời gian duyệt', formatDate(refundDetail.reviewedAt)],
               ['Ghi chú duyệt / đối soát', refundDetail.reviewReason],

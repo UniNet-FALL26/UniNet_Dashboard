@@ -23,19 +23,35 @@ export const BOOKING_REVIEW_DIAGNOSTIC_CODES = new Set<string>([
 
 export const PAYMENT_DIAGNOSTIC_LABELS: Record<string, string> = {
   LATE_PAYMENT_REVIEW_REQUIRED:
-    'Đã ghi nhận thanh toán sau khi điều kiện giữ chỗ hết hiệu lực.',
+    'Đã nhận tiền nhưng cần Admin xử lý lịch.',
   BOOKING_PAYMENT_REVIEW_REQUIRED:
-    'Đã ghi nhận thanh toán nhưng chưa thể tự động xác nhận lịch.',
+    'Đã nhận tiền nhưng cần Admin xử lý lịch.',
   DUPLICATE_PAYMENT_REVIEW_REQUIRED:
-    'Phát hiện giao dịch thanh toán trùng cần kiểm tra.',
+    'Thanh toán trùng, đang xử lý hoàn tiền.',
   PARTIAL_PAYMENT_PENDING:
-    'Đã nhận một phần số tiền, đang chờ thanh toán đủ.',
+    'Đã thanh toán một phần.',
   PARTIAL_PAYMENT_REVIEW_REQUIRED:
-    'Giao dịch thanh toán một phần cần kiểm tra.',
+    'Giao dịch thiếu cũ cần đối soát.',
+  CLOSED_PAYMENT_REFUND_REQUIRED:
+    'Link đã đóng, đang xử lý hoàn tiền.',
   PROVIDER_PAYMENT_CLOSED:
     'Lệnh thanh toán đã đóng và chưa ghi nhận tiền.',
   CLOSED_PAYMENT_RECONCILIATION_REQUIRED:
-    'Lệnh thanh toán đã đóng nhưng chưa xác định được số tiền đã nhận.',
+    'Cần xác nhận số tiền thực nhận.',
+  PAYMENT_DATA_MISMATCH:
+    'Dữ liệu thanh toán không khớp, cần đối soát.',
+  PAYMENT_RECONCILIATION_REQUIRED:
+    'Cần xử lý giao dịch trước khi đổi lịch.',
+  PAYMENT_PENDING:
+    'Cần xử lý giao dịch trước khi đổi lịch.',
+  BOOKING_ALREADY_PAID:
+    'Đã thanh toán, không thể đổi lịch.',
+  VERIFICATION_ALREADY_PAID:
+    'Đã thanh toán, không thể đổi lịch.',
+  VERIFICATION_LOCKED:
+    'Hồ sơ đã được phân công hoặc khóa chỉnh sửa.',
+  MEETING_SLOT_UNAVAILABLE:
+    'Lịch không còn khả dụng, vui lòng chọn lịch khác.',
   PROVIDER_REJECTED:
     'PayOS từ chối yêu cầu đối soát.',
   PROVIDER_STATUS_UNKNOWN:

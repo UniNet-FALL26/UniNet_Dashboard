@@ -1329,6 +1329,30 @@ export const ProjectVerificationDetailPage: React.FC = () => {
                           <span className="text-base font-bold text-slate-900 block">
                             {p.amount?.toLocaleString('vi-VN')} ₫
                           </span>
+                          <span className="block text-[11px] text-slate-500">
+                            Thực nhận:{' '}
+                            {p.paidAmount !== null && p.paidAmount !== undefined ? (
+                              <strong className="text-emerald-700">
+                                {p.paidAmount.toLocaleString('vi-VN')} ₫
+                              </strong>
+                            ) : (
+                              <span className="italic">Chưa xác nhận</span>
+                            )}
+                          </span>
+                          {p.excessAmount !== null &&
+                            p.excessAmount !== undefined &&
+                            p.excessAmount > 0 && (
+                              <span className="block text-[11px] font-semibold text-sky-700">
+                                Chuyển dư: {p.excessAmount.toLocaleString('vi-VN')} ₫
+                              </span>
+                            )}
+                          {p.remainingAmount !== null &&
+                            p.remainingAmount !== undefined &&
+                            p.remainingAmount > 0 && (
+                              <span className="block text-[11px] font-semibold text-amber-700">
+                                Còn thiếu: {p.remainingAmount.toLocaleString('vi-VN')} ₫
+                              </span>
+                            )}
                           <span
                             className={`inline-block px-2 py-0.5 rounded text-[10px] font-semibold border ${pStatusStyle.bg} ${pStatusStyle.text} ${pStatusStyle.border}`}
                           >

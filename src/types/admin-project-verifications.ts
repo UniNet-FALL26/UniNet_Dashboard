@@ -502,7 +502,7 @@ export interface VerificationRefundResponse {
   completedAt?: string | null;
   requestedByUserId?: string | null;
   requestedAt?: string | null;
-  requestSource?: number;
+  requestSource?: number | string | null;
 }
 
 export interface VerificationPaymentResponse {
@@ -510,6 +510,9 @@ export interface VerificationPaymentResponse {
   packageId: string;
   status: number;
   amount: number;
+  paidAmount?: number | null;
+  remainingAmount?: number | null;
+  excessAmount?: number | null;
   paidAt?: string | null;
   refunds: VerificationRefundResponse[];
   requiresManualReview?: boolean;
@@ -521,6 +524,9 @@ export interface TransactionResponse {
   verificationId?: string | null;
   packageId?: string | null;
   amountVnd: number;
+  paidAmount?: number | null;
+  remainingAmount?: number | null;
+  excessAmount?: number | null;
   currency: string;
   status: number;
   provider: string;
