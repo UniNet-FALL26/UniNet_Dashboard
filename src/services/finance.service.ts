@@ -46,6 +46,10 @@ export interface Payment {
   fullName: string;
   packageName: string;
   amount: string;
+  paidAmount?: string | number | null;
+  remainingAmount?: string | number | null;
+  excessAmount?: string | number | null;
+  diagnosticCode?: string | null;
   status: number;
   paymentMethod: string | null;
   paymentRef: string | null;
@@ -65,6 +69,7 @@ export interface Refund {
   status: number;
   approval: number;
   reason: string;
+  requestSource?: 'System' | 'Manual' | string | number | null;
   requestedByUserId: string | null;
   requestedAt: string;
   reviewedByAccountId: string | null;
@@ -76,6 +81,26 @@ export interface Refund {
   verificationId?: string | null;
   campaignId?: string | null;
   createdAt?: string | null;
+}
+
+export const SYSTEM_REFUND_REASON_LABELS: Record<string, string> = {
+  VERIFICATION_OVERPAYMENT: 'Hoàn tiền chuyển dư; không hủy thẩm định',
+  VERIFICATION_CLOSED_PAYMENT: 'Hoàn tiền thực nhận của checkout đã đóng',
+  VERIFICATION_DUPLICATE_PAYMENT: 'Hoàn khoản thanh toán trùng',
+};
+
+export function isSystemRefund(refund: Pick<Refund, 'requestSource' | 'reason'>): boolean {
+  const src = refund.requestSource;
+  if (src === 'System' || src === 1) return true;
+  if (typeof src === 'string' && src.trim().toLowerCase() === 'system') return true;
+  const normalizedReason = (refund.reason || '').trim().toUpperCase();
+  return normalizedReason in SYSTEM_REFUND_REASON_LABELS;
+}
+
+export function getRefundReasonLabel(reason?: string | null): string {
+  if (!reason || !reason.trim()) return 'Yêu cầu hoàn tiền';
+  const normalized = reason.trim().toUpperCase();
+  return SYSTEM_REFUND_REASON_LABELS[normalized] || reason;
 }
 
 export interface Withdrawal {

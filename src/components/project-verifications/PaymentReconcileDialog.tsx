@@ -102,6 +102,15 @@ export const PaymentReconcileDialog: React.FC<PaymentReconcileDialogProps> = ({
     reconcileResult ? reconcileResult.status : latestPayment.status
   ) as VerificationPaymentStatus;
   const displayAmount = reconcileResult ? reconcileResult.amountVnd : latestPayment.amount;
+  const displayPaidAmount = reconcileResult
+    ? reconcileResult.paidAmount
+    : latestPayment.paidAmount;
+  const displayRemainingAmount = reconcileResult
+    ? reconcileResult.remainingAmount
+    : latestPayment.remainingAmount;
+  const displayExcessAmount = reconcileResult
+    ? reconcileResult.excessAmount
+    : latestPayment.excessAmount;
   const displayPaidAt = reconcileResult ? reconcileResult.paidAt : latestPayment.paidAt;
   const displayDiagnosticCode = reconcileResult
     ? reconcileResult.diagnosticCode
@@ -435,11 +444,46 @@ export const PaymentReconcileDialog: React.FC<PaymentReconcileDialogProps> = ({
                 )}
 
                 <div className="flex justify-between gap-4 border-b border-slate-200/70 pb-2">
-                  <span className="text-slate-500 shrink-0">Số tiền giao dịch:</span>
+                  <span className="text-slate-500 shrink-0">Phí thẩm định:</span>
                   <span className="font-bold text-slate-900 text-right">
                     {displayAmount?.toLocaleString('vi-VN')} ₫
                   </span>
                 </div>
+
+                <div className="flex justify-between gap-4 border-b border-slate-200/70 pb-2">
+                  <span className="text-slate-500 shrink-0">Thực nhận (PayOS):</span>
+                  <span className="font-semibold text-right">
+                    {displayPaidAmount !== null && displayPaidAmount !== undefined ? (
+                      <span className="text-emerald-700">
+                        {displayPaidAmount.toLocaleString('vi-VN')} ₫
+                      </span>
+                    ) : (
+                      <span className="text-slate-500 italic">Chưa xác nhận</span>
+                    )}
+                  </span>
+                </div>
+
+                {displayRemainingAmount !== null &&
+                  displayRemainingAmount !== undefined &&
+                  displayRemainingAmount > 0 && (
+                    <div className="flex justify-between gap-4 border-b border-slate-200/70 pb-2">
+                      <span className="text-slate-500 shrink-0">Còn thiếu:</span>
+                      <span className="font-semibold text-amber-700 text-right">
+                        {displayRemainingAmount.toLocaleString('vi-VN')} ₫
+                      </span>
+                    </div>
+                  )}
+
+                {displayExcessAmount !== null &&
+                  displayExcessAmount !== undefined &&
+                  displayExcessAmount > 0 && (
+                    <div className="flex justify-between gap-4 border-b border-slate-200/70 pb-2">
+                      <span className="text-slate-500 shrink-0">Chuyển dư:</span>
+                      <span className="font-semibold text-sky-700 text-right">
+                        {displayExcessAmount.toLocaleString('vi-VN')} ₫
+                      </span>
+                    </div>
+                  )}
 
                 {reconcileResult?.providerOrderCode && (
                   <div className="flex justify-between gap-4 border-b border-slate-200/70 pb-2">
