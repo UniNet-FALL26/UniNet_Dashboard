@@ -147,3 +147,10 @@ export function formatStatsDateOnly(
   }
 }
 
+/** Display the API's midnight-exclusive end as the last included calendar day. */
+export function formatStatisticsRange(start: string, endExclusive: string, timeZone: string): string {
+  const end = Date.parse(endExclusive);
+  const inclusiveEnd = Number.isFinite(end) ? new Date(end - 1).toISOString() : null;
+  return `${formatStatsDateOnly(start, timeZone)} – ${formatStatsDateOnly(inclusiveEnd, timeZone)}`;
+}
+
