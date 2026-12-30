@@ -12,6 +12,7 @@ import {
   Briefcase,
   FileSignature,
   History,
+  BarChart3,
   ExternalLink,
   Mail,
   Phone,
@@ -52,10 +53,11 @@ import {
 import { AccountAvatar } from '../../components/management/ManagementUI';
 import { AssessorSpecializationsPanel } from '../../components/admin/AssessorSpecializationsPanel';
 import { AssessorOnboardingDetailView } from '../../components/admin/AssessorOnboardingDetailView';
+import { AssessorStatisticsPanel } from '../../components/admin/AssessorStatisticsPanel';
 import { getCriterionLabelVi, getConditionLabelVi } from '../../utils/assessment-labels';
 import { formatProjectVersion } from '../../utils/project-version';
 
-type DetailTabKey = 'profile' | 'onboarding' | 'history';
+type DetailTabKey = 'profile' | 'onboarding' | 'history' | 'statistics';
 
 const outcomeLabel = (outcome?: ProjectVerificationStatus | null): string => {
   if (outcome === null || outcome === undefined) return 'Chưa có kết quả';
@@ -76,7 +78,7 @@ export const AssessorDetailPage: React.FC = () => {
 
   const rawTab = searchParams.get('tab');
   const activeTab: DetailTabKey =
-    rawTab === 'onboarding' || rawTab === 'history' ? rawTab : 'profile';
+    rawTab === 'onboarding' || rawTab === 'history' || rawTab === 'statistics' ? rawTab : 'profile';
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -112,6 +114,7 @@ export const AssessorDetailPage: React.FC = () => {
   const [historyPageSize] = useState(10);
   const [historyStatus, setHistoryStatus] = useState<string>('');
   const [historyReloadKey, setHistoryReloadKey] = useState(0);
+  const [statisticsReloadKey, setStatisticsReloadKey] = useState(0);
 
   // Assignment Detail Modal
   const [selectedAssignment, setSelectedAssignment] = useState<AssignmentResponse | null>(null);
@@ -426,6 +429,9 @@ export const AssessorDetailPage: React.FC = () => {
             if (activeTab === 'history') {
               setHistoryReloadKey((k) => k + 1);
             }
+            if (activeTab === 'statistics') {
+              setStatisticsReloadKey((k) => k + 1);
+            }
           }}
           className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl shadow-xs transition flex items-center gap-1.5"
         >
@@ -514,6 +520,20 @@ export const AssessorDetailPage: React.FC = () => {
           >
             <History className="w-4 h-4" />
             <span>Lịch sử thẩm định</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleTabChange('statistics')}
+            aria-selected={activeTab === 'statistics'}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
+              activeTab === 'statistics'
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4" />
+            <span>Thống kê thẩm định</span>
           </button>
         </nav>
       </div>
@@ -908,6 +928,10 @@ export const AssessorDetailPage: React.FC = () => {
             )}
           </div>
         </div>
+      )}
+
+      {activeTab === 'statistics' && profileId && (
+        <AssessorStatisticsPanel key={`${profileId}:${statisticsReloadKey}`} assessorId={profileId} />
       )}
 
       {/* Modal: Assignment Detail */}
