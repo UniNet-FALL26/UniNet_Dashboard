@@ -41,7 +41,7 @@ const roles = { admin: 6, accountant: 5, verifier: 3, moderator: 4, assessor: 2 
           financeReads++;
           if (path.endsWith('/summary')) return ok({ paymentsReceived: '9007199254740993', refundsPaid: '0', withdrawalsPaid: '0', walletIncome: '1000', pendingWithdrawals: '1000', refundsAwaitingReview: 1 });
           if (path.endsWith('/recipients')) return ok([{ accountId: guid(20), fullName: 'Recipient', email: 'recipient@fixture.test' }]);
-          if (path.endsWith('/report.csv')) return route.fulfill({ contentType: 'text/csv', body: 'Metric,VND\nPaymentsReceived,9007199254740993' });
+          if (path.endsWith('/report.xlsx')) return route.fulfill({ contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: 'test workbook' });
           const items = path.endsWith('/withdrawals') ? [withdrawal] : path.endsWith('/refunds') ? refunds : path.endsWith('/payments') ? [{ id: guid(40), accountId: guid(20), fullName: 'Payer', email: 'payer@fixture.test', packageName: 'Package', amount: '9007199254740993', reservedRefund: '0', status: 1, createdAt: '2026-11-01T00:00:00Z' }] : [];
           return ok({ items, page: 1, pageSize: 30, total: items.length });
         }
@@ -72,7 +72,7 @@ const roles = { admin: 6, accountant: 5, verifier: 3, moderator: 4, assessor: 2 
         await page.getByLabel('Số tiền (VND)').fill('1000'); await page.getByLabel('Lý do / nội dung chứng từ').fill('Project income'); await page.getByLabel('Mã chứng từ thu nhập (duy nhất)').fill('INCOME-001');
         await page.getByRole('dialog').getByRole('button', { name: 'Ghi nhận thu nhập vào ví', exact: true }).click();
         await page.getByRole('dialog').waitFor({ state: 'hidden' });
-        const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'Xuất báo cáo' }).click(); assert.equal((await download).suggestedFilename(), 'bao-cao-tai-chinh.csv');
+        const download = page.waitForEvent('download'); await page.getByRole('button', { name: 'Xuất báo cáo' }).click(); await page.getByRole('button', { name: 'Tải báo cáo' }).click(); assert.equal((await download).suggestedFilename(), 'bao-cao-tai-chinh.xlsx');
         fs.mkdirSync('dist/finance-check', { recursive: true }); await page.screenshot({ path: 'dist/finance-check/admin-desktop.png', fullPage: true });
         await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: 'dist/finance-check/admin-mobile.png', fullPage: true });
         assert(writes.some(w => w.path.endsWith('/order'))); assert(writes.some(w => w.body.bankReference === 'TX-123'));

@@ -1,4 +1,6 @@
 import { apiClient } from './api';
+import axios from 'axios';
+export type FinanceReportFilters = { fromDate?: string; toDate?: string; type?: 'Advertisement' | 'ProjectVerification' };
 
 export const FinanceTransactionType = {
   Advertisement: 0,
@@ -293,15 +295,25 @@ export const financeService = {
   mutate: async (path: string, data?: unknown) =>
     (await apiClient.post(base + '/' + path, data)).data,
 
-  report: async () => {
-    const response = await apiClient.get(base + '/report.csv', {
-      responseType: 'blob',
-    });
-    const url = URL.createObjectURL(response.data);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'bao-cao-tai-chinh.csv';
-    link.click();
-    URL.revokeObjectURL(url);
+  report: async (filters?: FinanceReportFilters, format: 'xlsx' | 'csv' = 'xlsx') => {
+    try {
+      const response = await apiClient.get(base + '/report.' + format, {
+        params: format === 'xlsx' ? filters : undefined,
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'bao-cao-tai-chinh.' + format;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+        try { error.response.data = JSON.parse(await error.response.data.text()); } catch { /* retain original error */ }
+      }
+      throw error;
+    }
   },
 };

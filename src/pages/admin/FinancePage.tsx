@@ -1,5 +1,5 @@
 import { moneyText as money, refundableVnd } from '../../utils/finance-money';
-import { getDiagnosticLabel, getFinanceErrorMessage } from '../../utils/finance-errors';
+import { getDiagnosticLabel } from '../../utils/finance-errors';
 import { translatePaymentDiagnostic } from '../../utils/admin-verification-helpers';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowDownToLine, Eye, Plus, RefreshCw, Wallet } from 'lucide-react';
@@ -21,6 +21,7 @@ import { useAdminManagement } from '../../context/admin-management-context';
 import { useAuth } from '../../context/AuthContext';
 import { useAdminResource } from '../../hooks/useAdminResource';
 import {
+  FinanceExportDialog,
   ManagementAccess,
   ManagementDialog,
   ManagementError,
@@ -198,18 +199,6 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
     setRevision((v) => v + 1);
   };
 
-  const report = async () => {
-    setExporting(true);
-    setError('');
-    try {
-      await financeService.report();
-    } catch (e) {
-      setError(getFinanceErrorMessage(e));
-    } finally {
-      setExporting(false);
-    }
-  };
-
   const switchTab = (next: FinanceTab) => {
     setTab(next);
     setPage(1);
@@ -269,11 +258,12 @@ function FinanceContent({ initialTab }: { initialTab: FinanceTab }) {
           >
             <RefreshCw size={16} />
           </button>
+          {exporting && <FinanceExportDialog onClose={() => setExporting(false)} />}
           {access.has('finance.report.export') && (
             <button
               className={managementButton}
               disabled={exporting}
-              onClick={() => void report()}
+              onClick={() => setExporting(true)}
             >
               <ArrowDownToLine size={16} />
               Xuất báo cáo

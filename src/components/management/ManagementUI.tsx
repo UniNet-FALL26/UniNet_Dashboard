@@ -1,4 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { financeService, type FinanceReportFilters } from '../../services/finance.service';
+import { getApiErrorMessage } from '../../services/api';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useAdminManagement } from '../../context/admin-management-context';
 import { verificationStatusLabels } from '../../types/admin-management';
@@ -39,3 +41,49 @@ export function VerificationBadge({ status, verified }: { status: number | null;
   return <span className={'inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ' + style}>{value == null ? 'Chưa xác minh' : verificationStatusLabels[value] ?? 'Không xác định'}</span>;
 }
 export function ManagementToast({ message, onClose }: { message: string; onClose: () => void }) { return <div role="status" className="fixed bottom-5 right-4 z-50 flex max-w-[calc(100%-2rem)] items-center gap-4 rounded-xl border border-blue-200 bg-white p-4 text-sm text-blue-800 shadow-lg"><span>{message}</span><button aria-label="Đóng thông báo kết quả" onClick={onClose}><X size={17} /></button></div>; }
+
+export function FinanceExportDialog({ onClose }: { onClose: () => void }) {
+  const [period, setPeriod] = useState('all');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [type, setType] = useState<NonNullable<FinanceReportFilters['type']> | ''>('');
+  const [format, setFormat] = useState<'xlsx' | 'csv'>('xlsx');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+  const localDate = (d: Date) => d.toISOString().slice(0, 10);
+  const choosePeriod = (value: string) => {
+    setPeriod(value); setDone(false);
+    const vn = new Date(Date.now() + 7 * 3600000);
+    const y = vn.getUTCFullYear(), m = vn.getUTCMonth() + (value === 'previous' ? -1 : 0);
+    if (value === 'month' || value === 'previous') {
+      setFrom(localDate(new Date(Date.UTC(y, m, 1))));
+      setTo(localDate(new Date(Date.UTC(y, m + 1, 0))));
+    }
+  };
+  const download = async () => {
+    if (busy) return;
+    if (format === 'xlsx' && period !== 'all' && (!from || !to || from > to)) { setError('Vui lòng chọn khoảng ngày hợp lệ.'); return; }
+    setBusy(true); setError(''); setDone(false);
+    try {
+      await financeService.report({ ...(period === 'all' ? {} : { fromDate: from, toDate: to }), ...(type ? { type } : {}) }, format);
+      setDone(true);
+    } catch (e) { setError(getApiErrorMessage(e)); }
+    finally { setBusy(false); }
+  };
+  const inputClass = 'w-full rounded-lg border border-slate-300 bg-white p-2 text-sm';
+  return <ManagementDialog title="Xuất báo cáo tài chính" onClose={onClose}>
+    <div className="space-y-4">
+      <label className="block text-sm font-medium">Định dạng<select className={inputClass} value={format} disabled={busy} onChange={e => { setFormat(e.target.value as 'xlsx' | 'csv'); setDone(false); }}><option value="xlsx">Excel (.xlsx) – 6 sheet chi tiết</option><option value="csv">CSV (.csv) – tổng hợp toàn hệ thống</option></select></label>
+      {format === 'xlsx' && <>
+        <label className="block text-sm font-medium">Khoảng thời gian<select className={inputClass} value={period} disabled={busy} onChange={e => choosePeriod(e.target.value)}><option value="all">Toàn bộ thời gian</option><option value="month">Tháng này</option><option value="previous">Tháng trước</option><option value="custom">Tùy chỉnh</option></select></label>
+        {period !== 'all' && <div className="grid grid-cols-2 gap-3"><label className="text-sm">Từ ngày<input type="date" className={inputClass} value={from} disabled={busy || period !== 'custom'} onChange={e => setFrom(e.target.value)}/></label><label className="text-sm">Đến ngày<input type="date" className={inputClass} min={from} value={to} disabled={busy || period !== 'custom'} onChange={e => setTo(e.target.value)}/></label></div>}
+        <label className="block text-sm font-medium">Loại giao dịch<select className={inputClass} value={type} disabled={busy} onChange={e => setType(e.target.value as typeof type)}><option value="">Tất cả</option><option value="ProjectVerification">Thẩm định dự án</option><option value="Advertisement">Quảng cáo</option></select></label>
+        <p className="text-xs text-slate-500">Giờ Việt Nam (UTC+7). Số dư hiện tại được chú thích riêng trong báo cáo.</p>
+      </>}
+      {error && <ManagementError message={error}/>}
+      {done && <p role="status" className="text-sm text-emerald-700">Đã tải báo cáo tài chính.</p>}
+      <button type="button" className={managementButton} disabled={busy} onClick={() => void download()}>{busy ? 'Đang xuất…' : 'Tải báo cáo'}</button>
+    </div>
+  </ManagementDialog>;
+}

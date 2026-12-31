@@ -9,7 +9,6 @@ import {
   Percent,
   Layers,
   Eye,
-  CheckCircle2,
   ShieldCheck,
   Clock,
   RotateCcw,
@@ -21,8 +20,8 @@ import {
 } from '../../services/finance.service';
 import { useAdminManagement } from '../../context/admin-management-context';
 import { useAdminResource } from '../../hooks/useAdminResource';
-import { getApiErrorMessage } from '../../services/api';
 import {
+  FinanceExportDialog,
   ManagementAccess,
   ManagementDialog,
   ManagementError,
@@ -85,8 +84,6 @@ function AccountantStatisticsContent() {
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [revision, setRevision] = useState(0);
   const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
   // 1. Tải toàn bộ chỉ số từ API /api/admin/finance/summary
   const loadSummary = useCallback(
@@ -112,20 +109,6 @@ function AccountantStatisticsContent() {
   const paymentsResource = useAdminResource(loadPayments, revision);
   const paymentsList = paymentsResource.data?.items || [];
   const paymentsTotal = paymentsResource.data?.total || 0;
-
-  const handleExport = async () => {
-    setExporting(true);
-    setError('');
-    try {
-      await financeService.report();
-      setNotice('Báo cáo tài chính đã được tải xuống.');
-      setTimeout(() => setNotice(''), 4000);
-    } catch (e) {
-      setError(getApiErrorMessage(e));
-    } finally {
-      setExporting(false);
-    }
-  };
 
   // Ánh xạ chính xác các trường từ summary API (không dùng fallback '0 ₫' cho field chưa có)
   const verificationHeldAmount = formatOptionalMoney(summary?.verificationHeldAmount);
@@ -201,10 +184,11 @@ function AccountantStatisticsContent() {
             <span>Tải lại</span>
           </button>
 
+          {exporting && <FinanceExportDialog onClose={() => setExporting(false)} />}
           {access.has('finance.report.export') && (
             <button
               type="button"
-              onClick={() => void handleExport()}
+              onClick={() => setExporting(true)}
               disabled={exporting}
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60 shadow-xs transition-colors"
             >
@@ -215,21 +199,11 @@ function AccountantStatisticsContent() {
         </div>
       </div>
 
-      {error && <ManagementError message={error} />}
       {summaryResource.error && (
         <ManagementError
           message={summaryResource.error}
           retry={summaryResource.reload}
         />
-      )}
-      {notice && (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
-        >
-          <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
-          <span>{notice}</span>
-        </div>
       )}
 
       {/* 5 Thẻ chỉ số chính */}
