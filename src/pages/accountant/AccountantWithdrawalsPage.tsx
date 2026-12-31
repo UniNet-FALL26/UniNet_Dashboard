@@ -139,8 +139,8 @@ function AccountantWithdrawalsContent() {
     setExporting(true);
     setError('');
     try {
-      await financeService.report();
-      setNotice('Đã xuất báo cáo yêu cầu rút tiền thành công.');
+      await financeService.report(undefined, 'xlsx');
+      setNotice('Đã xuất báo cáo tài chính thành công.');
       setTimeout(() => setNotice(''), 4000);
     } catch (e) {
       setError(getApiErrorMessage(e));
